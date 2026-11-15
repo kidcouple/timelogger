@@ -339,7 +339,8 @@
         }
 
         .client-info {
-            flex: 1;
+            flex: 0 0 340px;
+            min-width: 0;
             overflow: hidden;
         }
 
@@ -358,16 +359,19 @@
         }
 
         .client-stats {
-            text-align: right;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            text-align: center;
             font-size: 12px;
             color: var(--sub);
             flex-shrink: 0;
         }
 
-        .client-stats strong {
-            display: block;
-            color: var(--purple);
-            font-size: 13px;
+        .client-stat-col {
+            width: 90px;
+            text-align: center;
+            flex-shrink: 0;
         }
 
         .act-btns {
@@ -419,6 +423,18 @@
 
             .client-list {
                 max-height: none;
+            }
+
+            .client-row {
+                flex-wrap: wrap;
+            }
+
+            .client-info {
+                flex: 1 1 calc(100% - 60px);
+            }
+
+            .client-stats {
+                flex-wrap: wrap;
             }
 
             .bottom-nav {
@@ -616,16 +632,23 @@
         function clientTime(name) {
             let totalMins = 0;
             let monthMins = 0;
+            let prevMonthMins = 0;
             const now = new Date();
             const currentMonthKey = now.getFullYear() + '-' + now.getMonth();
+            const prevMonthKey = now.getMonth() === 0
+                ? (now.getFullYear() - 1) + '-11'
+                : now.getFullYear() + '-' + (now.getMonth() - 1);
 
             const clientTasks = tasks.filter(t => t.client && t.client.trim().toLowerCase() === name.trim().toLowerCase());
             clientTasks.forEach(t => {
                 if (t.actualTime !== null && t.actualTime !== undefined && t.actualTime !== '' && parseFloat(t.actualTime) > 0) {
                     const m = parseFloat(t.actualTime);
                     totalMins += m;
-                    if (getMonthKey(t.aStart || t.reqDate, true) === currentMonthKey) {
+                    const mk = getMonthKey(t.aStart || t.reqDate, true);
+                    if (mk === currentMonthKey) {
                         monthMins += m;
+                    } else if (mk === prevMonthKey) {
+                        prevMonthMins += m;
                     }
                 }
 
@@ -647,14 +670,17 @@
 
                         if (duration > 0) {
                             totalMins += duration;
-                            if (getMonthKey(logDate) === currentMonthKey) {
+                            const lmk = getMonthKey(logDate);
+                            if (lmk === currentMonthKey) {
                                 monthMins += duration;
+                            } else if (lmk === prevMonthKey) {
+                                prevMonthMins += duration;
                             }
                         }
                     }
                 });
             });
-            return { totalMins, monthMins };
+            return { totalMins, monthMins, prevMonthMins };
         }
 
         const fmt = m => {
@@ -694,6 +720,7 @@
                     ...c,
                     totalMins: Math.round(times.totalMins || 0),
                     monthMins: mm,
+                    prevMonthMins: Math.round(times.prevMonthMins || 0),
                     taskCnt: tasks.filter(t => t.client && t.client.trim().toLowerCase() === c.name.trim().toLowerCase()).length
                 };
             });
@@ -736,23 +763,42 @@
                     }
                 }
 
+                const diff = c.monthMins - c.prevMonthMins;
+                const diffText = diff > 0 ? '+' + fmt(diff) : (diff < 0 ? '-' + fmt(-diff) : fmt(0));
+                const diffColor = diff > 0 ? '#2e9d57' : (diff < 0 ? 'var(--red)' : 'var(--sub)');
+
+                const role = (c.status === '정' || c.status === '부') ? c.status : '-';
+                const roleStyle = role === '정'
+                    ? 'font-weight:700; color:var(--primary);'
+                    : (role === '부' ? 'color:var(--text);' : 'color:var(--sub);');
+
                 return `<div class="client-row">
                   <div class="client-avatar">${initials}</div>
                   <div class="client-info">
-                    <div class="client-name">${c.name || '이름 없음'}${opBadge}${(c.status === '정' || c.status === '부') ? ` <span style="font-size:11px;color:var(--sub)">(역할: ${c.status})</span>` : ''}</div>
+                    <div class="client-name">${c.name || '이름 없음'}${opBadge}</div>
                     <div class="client-meta" title="${metaStr}">${metaStr}</div>
                   </div>
-                  <div class="client-stats" style="display:flex; justify-content:flex-end; gap:24px; align-items:center;">
-                    <div style="text-align:right">
+                  <div class="client-stats">
+                    <div class="client-stat-col">
                       <div style="font-size:11px; color:var(--sub); margin-bottom:2px;">당월시간</div>
                       <div style="font-size:13px; font-weight:700; color:var(--primary);">${fmt(c.monthMins)}</div>
                     </div>
-                    <div style="text-align:right; min-width:70px;">
-                      <div style="font-size:11px; color:var(--sub); margin-bottom:2px;">총 누적시간</div>
+                    <div class="client-stat-col">
+                      <div style="font-size:11px; color:var(--sub); margin-bottom:2px;">전월증감</div>
+                      <div style="font-size:13px; font-weight:600; color:${diffColor};">${diffText}</div>
+                      <div style="font-size:10px; color:#888;">전월 ${fmt(c.prevMonthMins)}</div>
+                    </div>
+                    <div class="client-stat-col">
+                      <div style="font-size:11px; color:var(--sub); margin-bottom:2px;">누적시간</div>
                       <div style="font-size:13px; font-weight:600; color:#ddd;">${fmt(c.totalMins)}</div>
                       <div style="font-size:10px; color:#888;">${c.taskCnt}건</div>
                     </div>
+                    <div class="client-stat-col">
+                      <div style="font-size:11px; color:var(--sub); margin-bottom:2px;">역할</div>
+                      <div style="font-size:13px; ${roleStyle}">${role}</div>
+                    </div>
                   </div>
+                  <div style="flex:1"></div>
                   <div class="act-btns">
                     <button onclick="event.stopPropagation(); editClient('${c.id}')" title="수정">✏️</button>
                     <button onclick="event.stopPropagation(); deleteClient('${c.id}')" style="color:var(--red)" title="삭제">🗑</button>
