@@ -9,6 +9,7 @@ const fieldMap = {
     isurgent: 'isUrgent', isimportant: 'isImportant',
     clientalias: 'clientAlias', logid: 'logId', updatedat: 'updatedAt',   // time_suggestions
     itemid: 'itemId',   // work_entries
+    opstart: 'opStart', opend: 'opEnd',   // clients 운영기간
     username: 'userName'
 };
 

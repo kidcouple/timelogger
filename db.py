@@ -13,7 +13,7 @@ load_dotenv(override=True)
 TABLES = {
     "clients": {
         "pk": "id",
-        "columns": ["id", "name", "contact", "phone", "memo", "username", "status", "itemid", "folders", "aliases"],
+        "columns": ["id", "name", "contact", "phone", "memo", "username", "status", "itemid", "folders", "aliases", "opstart", "opend"],
     },
     "projects": {
         "pk": "id",

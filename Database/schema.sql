@@ -6,7 +6,9 @@ CREATE TABLE IF NOT EXISTS clients (
     contact TEXT,
     phone TEXT,
     memo TEXT,
-    username TEXT
+    username TEXT,
+    opstart TEXT,
+    opend TEXT
 );
 
 CREATE TABLE IF NOT EXISTS projects (

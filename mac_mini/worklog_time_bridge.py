@@ -308,7 +308,7 @@ def collect(vault, days, items_mod, items, username):
     for root, dirs, files in os.walk(base):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for fn in files:
-            m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})\.md", fn)
+            m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})(?:\([월화수목금토일]\))?\.md", fn)  # 11-07: 'YYYY-MM-DD(토).md' 도
             if m:
                 d = datetime.date.fromisoformat(m.group(1))
                 if since <= d <= today:

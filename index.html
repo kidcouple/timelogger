@@ -1976,7 +1976,7 @@
             }
 
             const item = isClient
-                ? { id: 'C' + Date.now(), name, contact: '', phone: '', memo: '' }
+                ? { id: 'C' + Date.now(), name, contact: '', phone: '', memo: '', opStart: '', opEnd: '' }
                 : { id: 'P' + Date.now(), name, status: 'active', icon: '📁', memo: '',
                     kind: document.getElementById('qaKind').value || '프로젝트' };
             const btn = document.getElementById('qaSave');

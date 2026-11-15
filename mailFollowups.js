@@ -111,6 +111,7 @@
     // 공개 저장소이므로 고객사명은 코드에 두지 않고 앱의 고객사 목록(이름·별칭)만 쓴다.
     // 순서: ① 같은 제목으로 이미 등록한 요청의 고객사 ② 제목의 [태그] ③ 제목 본문. 같은 길이로 여러 곳이 맞으면 모두 보여 준다.
     const squash = s => String(s || '').toLowerCase().replace(/[\s\-_·]+/g, '');
+    const OWN_COMPANY = new Set(['bsg', 'bsg글로벌', 'bsgglobal']);   // 자사(보내는 쪽) — 고객사 추정에서 제외
     function clientTerms() {
         const out = [];
         for (const c of (window.TL_getClients ? TL_getClients() : [])) {
@@ -143,7 +144,8 @@
         const title = squash(cleanTitle(r.subject));
         const same = (window.TL_getTasks ? TL_getTasks() : []).find(t => t.client && title && squash(cleanTitle(t.title)) === title);
         if (same) return { name: same.client, why: '같은 제목으로 등록한 요청의 고객사' };
-        const terms = clientTerms();
+        // 11-06: 자사([BSG] 같은 보낸 쪽 태그)는 고객사가 아니므로 후보에서 뺀다 → "[BSG] LSAT - …" 는 LSAT
+        const terms = clientTerms().filter(t => !OWN_COMPANY.has(t.k));
         const tags = (String(r.subject || '').match(/[\[【]([^\]】]+)[\]】]/g) || []).join(' ');
         let hit = tags ? matchIn(tags, terms) : [];
         if (!hit.length) hit = matchIn(cleanTitle(r.subject), terms);
@@ -357,7 +359,7 @@
         const guess = client ? null : guessClient(r);
         const clientCell = guess
             ? `<span class="mf-client mf-guess" title="${esc(guess.name + ' — ' + guess.why)}">${esc(guess.name)}?</span>`
-            : `<span class="mf-client" title="${esc(client + (r.hint && r.client && r.client !== '-' ? ' — 근거: ' + r.hint : ''))}">${esc(client || '-')}</span>`;
+            : `<span class="mf-client" title="${esc(r.hint ? ((client && client !== '-' ? client + ' — ' : '') + '근거: ' + r.hint) : client)}">${esc(client || '-')}</span>`;
         return `<div class="mf-row">
             <span class="mf-kind" style="border-color:${color};color:${color}">${esc(label)}</span>
             ${clientCell}
