@@ -257,6 +257,35 @@
             text-align: center;
         }
 
+        /* 목록 필터/정렬 컨트롤 */
+        .list-controls {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            flex: 1 1 auto;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        select.fi.fi-sm {
+            width: auto;
+            max-width: 150px;
+            background: #111318;
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 6px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 400;
+            outline: none;
+            cursor: pointer;
+        }
+
+        select.fi.fi-sm:focus {
+            border-color: var(--primary);
+        }
+
         @media (max-width: 768px) {
             .card-head {
                 padding: 8px 12px;
@@ -273,6 +302,30 @@
             .month-time {
                 font-size: 10px !important;
                 padding: 1px 6px !important;
+            }
+
+            /* 목록 필터/정렬: 제목 아래로 줄바꿈, 가로 넘침 없음 */
+            .card-head {
+                flex-wrap: wrap;
+            }
+
+            .list-controls {
+                flex: 1 1 100%;
+                min-width: 0;
+                flex-wrap: wrap;
+                justify-content: flex-start;
+            }
+
+            .list-controls select.fi-sm {
+                flex: 1 1 0;
+                min-width: 0;
+                max-width: none;
+            }
+
+            .card-head .list-controls input {
+                flex: 1 1 100%;
+                width: 100% !important;
+                min-width: 0;
             }
         }
 
@@ -527,9 +580,30 @@
                         style="font-size:11px; font-weight:600; color:var(--primary); background:#111; padding:2px 8px; border-radius:10px; border:1px solid #333;">당월
                         0분</span>
                 </div>
-                <input
-                    style="background:#111; border:1px solid var(--border); color:var(--text); padding:8px 12px; border-radius:20px; font-size:13px; width:160px; outline:none;"
-                    placeholder="🔍 검색..." oninput="renderList(this.value)">
+                <div class="list-controls">
+                    <select id="fltOp" class="fi fi-sm" onchange="onViewChange()" title="운영 상태">
+                        <option value="all">운영: 전체</option>
+                        <option value="on">운영중</option>
+                        <option value="off">운영 종료</option>
+                        <option value="none">기간 없음</option>
+                    </select>
+                    <select id="fltRole" class="fi fi-sm" onchange="onViewChange()" title="역할">
+                        <option value="all">역할: 전체</option>
+                        <option value="정">정</option>
+                        <option value="부">부</option>
+                        <option value="없음">없음</option>
+                    </select>
+                    <select id="fltSort" class="fi fi-sm" onchange="onViewChange()" title="정렬">
+                        <option value="default">기본(운영중·정 우선)</option>
+                        <option value="month">당월시간</option>
+                        <option value="diff">전월증감</option>
+                        <option value="total">누적시간</option>
+                        <option value="name">이름</option>
+                    </select>
+                    <input id="clientSearch"
+                        style="background:#111; border:1px solid var(--border); color:var(--text); padding:8px 12px; border-radius:20px; font-size:13px; width:160px; outline:none;"
+                        placeholder="🔍 검색..." oninput="renderList(this.value)">
+                </div>
             </div>
             <div class="client-list" id="clientList"></div>
         </div>
@@ -691,23 +765,91 @@
             return `${min}분`;
         };
 
-        function renderList(q = '') {
-            const el = document.getElementById('clientList');
+        // ===== 목록 보기 설정 (필터/정렬) =====
+        const VIEW_KEY = 'tl_clients_view';
+        const VIEW_OPTS = {
+            op: ['all', 'on', 'off', 'none'],
+            role: ['all', '정', '부', '없음'],
+            sort: ['default', 'month', 'diff', 'total', 'name']
+        };
 
-            // 검색어에 따른 필터링 (대소문자 무시)
+        function loadView() {
+            let v = {};
+            try { v = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch (e) { v = {}; }
+            return {
+                op: VIEW_OPTS.op.includes(v.op) ? v.op : 'all',
+                role: VIEW_OPTS.role.includes(v.role) ? v.role : 'all',
+                sort: VIEW_OPTS.sort.includes(v.sort) ? v.sort : 'default'
+            };
+        }
+
+        let view = loadView();
+
+        function applyViewToControls() {
+            const map = { fltOp: view.op, fltRole: view.role, fltSort: view.sort };
+            Object.keys(map).forEach(id => {
+                const s = document.getElementById(id);
+                if (s) s.value = map[id];
+            });
+        }
+
+        function onViewChange() {
+            const val = (id, key) => {
+                const s = document.getElementById(id);
+                return s && VIEW_OPTS[key].includes(s.value) ? s.value : VIEW_OPTS[key][0];
+            };
+            view = { op: val('fltOp', 'op'), role: val('fltRole', 'role'), sort: val('fltSort', 'sort') };
+            try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* 저장 불가 환경 무시 */ }
+            renderList();
+        }
+
+        function todayStr() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        // 운영 상태: 'on' 운영중 / 'off' 운영 종료 / 'none' 기간 없음(시작일 없음 또는 미래 시작)
+        function opState(c, today = todayStr()) {
+            if (c.opEnd && c.opEnd < today) return 'off';
+            if (c.opStart && c.opStart <= today) return 'on';
+            return 'none';
+        }
+
+        function roleKey(c) {
+            return (c.status === '정' || c.status === '부') ? c.status : '없음';
+        }
+
+        function renderList(q) {
+            const el = document.getElementById('clientList');
+            if (q === undefined) {
+                const searchEl = document.getElementById('clientSearch');
+                q = searchEl ? searchEl.value : '';
+            }
+            q = String(q || '');
+            const today = todayStr();
+
+            // 검색어(대소문자 무시) + 운영/역할 필터
             const query = q.toLowerCase();
-            const list = query ? clients.filter(c =>
-                (c.name && c.name.toLowerCase().includes(query)) ||
-                (c.memo && c.memo.toLowerCase().includes(query)) ||
-                (c.contact && c.contact.toLowerCase().includes(query))
-            ) : clients;
+            const list = clients.filter(c => {
+                if (query && !(
+                    (c.name && c.name.toLowerCase().includes(query)) ||
+                    (c.memo && c.memo.toLowerCase().includes(query)) ||
+                    (c.contact && c.contact.toLowerCase().includes(query))
+                )) return false;
+                if (view.op !== 'all' && opState(c, today) !== view.op) return false;
+                if (view.role !== 'all' && roleKey(c) !== view.role) return false;
+                return true;
+            });
 
             document.getElementById('cnt').textContent = list.length;
 
             if (!list.length) {
-                el.innerHTML = `<div class="empty-list">등록된 고객사가 없습니다.<br>${q ? '검색 결과를 찾을 수 없습니다.' : '상단의 [+ 고객사 등록] 버튼을 눌러 추가하세요.'}</div>`;
+                const filtered = query || view.op !== 'all' || view.role !== 'all';
+                el.innerHTML = clients.length
+                    ? `<div class="empty-list">${filtered ? '조건에 맞는 고객사가 없습니다.' : '등록된 고객사가 없습니다.'}</div>`
+                    : `<div class="empty-list">등록된 고객사가 없습니다.<br>상단의 [+ 고객사 등록] 버튼을 눌러 추가하세요.</div>`;
                 const tm = document.getElementById('totalMonthTime');
-                if (tm) tm.textContent = '당월 0h 0m';
+                if (tm) tm.textContent = `당월 ${fmt(0)}`;
                 return;
             }
 
@@ -721,19 +863,29 @@
                     totalMins: Math.round(times.totalMins || 0),
                     monthMins: mm,
                     prevMonthMins: Math.round(times.prevMonthMins || 0),
-                    taskCnt: tasks.filter(t => t.client && t.client.trim().toLowerCase() === c.name.trim().toLowerCase()).length
+                    taskCnt: tasks.filter(t => t.client && t.client.trim().toLowerCase() === c.name.trim().toLowerCase()).length,
+                    _op: opState(c, today),
+                    _role: roleKey(c)
                 };
             });
 
             const tmNode = document.getElementById('totalMonthTime');
             if (tmNode) tmNode.textContent = `당월 ${fmt(sumMonthMins)}`;
 
-            clientData.sort((a, b) => {
-                if (b.monthMins !== a.monthMins) {
-                    return b.monthMins - a.monthMins;
-                }
-                return b.totalMins - a.totalMins;
-            });
+            // 정렬 (숫자는 내림차순, 동률: 당월↓ → 누적↓ → 이름↑)
+            const nameCmp = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+            const tie = (a, b) => (b.monthMins - a.monthMins) || (b.totalMins - a.totalMins) || nameCmp(a, b);
+            const ROLE_RANK = { '정': 0, '부': 1, '없음': 2 };
+            const group = c => (c._op === 'on' ? 0 : 3) + ROLE_RANK[c._role];
+            const diffOf = c => c.monthMins - c.prevMonthMins;
+            const sorters = {
+                default: (a, b) => (group(a) - group(b)) || tie(a, b),
+                month: (a, b) => tie(a, b),
+                diff: (a, b) => (diffOf(b) - diffOf(a)) || tie(a, b),
+                total: (a, b) => (b.totalMins - a.totalMins) || tie(a, b),
+                name: (a, b) => nameCmp(a, b) || tie(a, b)
+            };
+            clientData.sort(sorters[view.sort] || sorters.default);
 
             el.innerHTML = clientData.map(c => {
                 // 아바타 이니셜 안전하게 추출
@@ -750,17 +902,13 @@
                 let metaStr = metaInfo.join(' · ');
                 if (c.memo) metaStr += (metaStr ? ' | ' : '') + c.memo;
 
-                // 운영 배지
+                // 운영 배지 (opState 재사용)
                 let opBadge = '';
-                if (c.opStart) {
-                    const d = new Date();
-                    const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-                    const badgeBase = 'font-size:11px; padding:0 6px; border-radius:10px; border:1px solid; margin-left:4px;';
-                    if (c.opEnd && c.opEnd < today) {
-                        opBadge = ` <span style="${badgeBase} color:#888; border-color:#888">운영 종료</span>`;
-                    } else if (c.opStart <= today) {
-                        opBadge = ` <span style="${badgeBase} color:#2e9d57; border-color:#2e9d57">운영중</span>`;
-                    }
+                const badgeBase = 'font-size:11px; padding:0 6px; border-radius:10px; border:1px solid; margin-left:4px;';
+                if (c._op === 'off') {
+                    opBadge = ` <span style="${badgeBase} color:#888; border-color:#888">운영 종료</span>`;
+                } else if (c._op === 'on') {
+                    opBadge = ` <span style="${badgeBase} color:#2e9d57; border-color:#2e9d57">운영중</span>`;
                 }
 
                 const diff = c.monthMins - c.prevMonthMins;
@@ -901,6 +1049,7 @@
             }
             renderList();
         }
+        applyViewToControls();
         init();
 
         // Helper for CSV parsing in auto-load
