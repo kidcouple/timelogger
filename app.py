@@ -8,7 +8,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.base import MIMEBase
 from email import encoders
-from flask import Flask, request, send_from_directory, jsonify
+from flask import Flask, Response, request, send_from_directory, jsonify
 from google.cloud import storage
 import openpyxl
 import requests
@@ -123,6 +123,22 @@ def projects_page(): return send_from_directory(get_root_path(), 'projects.html'
 @app.route("/api/public-config")
 def api_public_config():
     return jsonify({"db": "supabase"})
+
+
+# 이름이 든 설정. 공개 저장소에는 올리지 않고(.gitignore) 로그인한 사람에게만 준다. 없는 파일은 건너뛴다
+PRIVATE_CONFIG = ('wbs_config.js', 'report_config.js')
+
+
+@app.route('/api/private-config')
+@require_login
+def api_private_config():
+    parts = []
+    for name in PRIVATE_CONFIG:
+        path = os.path.join(get_root_path(), name)
+        if os.path.exists(path):
+            with open(path, encoding='utf-8-sig') as f:
+                parts.append(f.read())
+    return Response('\n;\n'.join(parts), mimetype='application/javascript', headers={'Cache-Control': 'no-store'})
 
 
 @app.route("/api/health")
@@ -793,7 +809,6 @@ STATIC_FILES = {
     'fonts/RIXModernGothic-L.ttf', 'fonts/RIXModernGothic-M.ttf', 'fonts/RIXModernGothic-B.ttf', 'fonts/RIXModernGothic-EB.ttf',
     'supabaseClient.js', 'weeklyReportExcel.js', 'echoline.js', 'mailFollowups.js', 'service-worker.js',
     'public-config.json', 'manifest.json', 'report_template.xlsx',
-    'wbs_config.js', 'report_config.js',   # 이름이 든 설정(공개 저장소에는 올리지 않음 — .gitignore). 없으면 404 로 건너뜀
     'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
 }
 

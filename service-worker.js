@@ -1,4 +1,4 @@
-const CACHE_NAME = 'time-logger-v50';
+const CACHE_NAME = 'time-logger-v51';
 const ASSETS = [
   './',
   './index.html',

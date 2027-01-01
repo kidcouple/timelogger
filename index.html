@@ -11,9 +11,24 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/ko.js"></script>
     <script src="supabaseClient.js"></script>
-    <script src="wbs_config.js"></script>
-    <script src="report_config.js"></script>
-    <script>(function(){var P=window.TL_WBS_PROJECT;window.TL_WBS_PROJECT=P||"\u0000";document.addEventListener("DOMContentLoaded",function(){document.querySelectorAll("[data-tl-wbs]").forEach(function(e){e.textContent=P||""})})})()</script>
+    <script>
+        // 이름이 든 설정(WBS 프로젝트, 주간보고에서 뺄 고객사)은 로그인한 뒤에만 서버에서 받는다. 공개 사이트(GitHub Pages)에는 서버가 없다.
+        window.TL_WBS_PROJECT = "\u0000";
+        document.addEventListener("DOMContentLoaded", async () => {
+            if (location.hostname.endsWith(".github.io") || !TL_Auth.load()) return;
+            try {
+                const res = await tlApiFetch("/api/private-config");
+                if (!res.ok) throw new Error(res.status);
+                const config = document.createElement("script");
+                config.textContent = await res.text();
+                document.head.appendChild(config);
+                if (!window.TL_WBS_PROJECT) window.TL_WBS_PROJECT = "\u0000";   // 빈 값이면 모든 프로젝트에 맞아 버린다
+                if (window.TL_WBS_PROJECT !== "\u0000") document.querySelectorAll("[data-tl-wbs]").forEach(e => { e.textContent = window.TL_WBS_PROJECT; });
+            } catch (e) {
+                console.warn("설정을 받지 못했습니다:", e.message);
+            }
+        });
+    </script>
     <script src="weeklyReportExcel.js"></script>
     <script src="echoline.js"></script>
     <script src="mailFollowups.js?v=38"></script>
@@ -881,9 +896,9 @@
             <div id="userBadge" class="user-badge" onclick="changeUser()">👤 로딩..</div>
         </div>
         <div class="mobile-header-actions" style="display:none;">
-            <button class="icon-btn" onclick="generateAndOpenWeeklyReport(this)"
+            <button class="icon-btn" onclick="openWeeklyReport(this)"
                 style="background:transparent; border:none; padding:4px; font-size:18px !important;"
-                title="주간보고 생성">📊</button>
+                title="주간보고 화면 열기(윈도우 PC)">📊</button>
             <button class="icon-btn" onclick="openWorkingTimeModal()"
                 style="background:transparent; border:none; padding:4px; font-size:18px !important;"
                 title="작업시간 미리보기">⏱️</button>
@@ -912,7 +927,7 @@
 
             <!-- 보고서 그룹: 주간보고 / 작업시간 -->
             <div style="display:flex; border:1px solid rgba(107,63,200,0.6); border-radius:6px; overflow:hidden; margin-right:5px;">
-                <button onclick="generateAndOpenWeeklyReport(this)" style="padding:5px 9px; border:none; background:#4a148c; color:white; font-weight:600; cursor:pointer; font-size:12px; white-space:nowrap;" title="주간보고 자동 생성 및 엑셀 열기">📊 주간보고 생성</button>
+                <button onclick="openWeeklyReport(this)" style="padding:5px 9px; border:none; background:#4a148c; color:white; font-weight:600; cursor:pointer; font-size:12px; white-space:nowrap;" title="주간보고 화면 열기(윈도우 PC)">📊 주간보고 생성</button>
                 <button onclick="openWorkingTimeModal()" style="padding:5px 9px; border:none; border-left:1px solid rgba(107,63,200,0.4); background:#3f51b5; color:white; font-weight:600; cursor:pointer; font-size:12px; white-space:nowrap;" title="상세 작업시간 통계">⏱️ 작업시간</button>
                 <button onclick="openEcholineModal()" style="padding:5px 9px; border:none; border-left:1px solid rgba(107,63,200,0.4); background:#00695c; color:white; font-weight:600; cursor:pointer; font-size:12px; white-space:nowrap;" title="월별 완료건 에코라인 일괄등록 / 메일 검색">📋 에코라인등록</button>
             </div>
@@ -2636,6 +2651,17 @@
 
             if (issueArr.length === 0) issueList.innerHTML = `<div style="color:var(--sub); font-size:11px; text-align:center; padding:10px;">주요 이슈가 없습니다.</div>`;
             else issueArr.forEach(t => issueList.innerHTML += buildItemHTML(t));
+        }
+
+        // 주간보고는 윈도우 PC 의 로컬 화면(weekly_local)에서 만든다. 주소 이름은 weekly_report.py 의 SCHEME 과 같아야 한다.
+        function openWeeklyReport(btn) {
+            const windows = /^Win/.test(navigator.platform);
+            if (windows) location.href = 'timelogger-weekly:open';
+            window._tlOldReport = () => { document.getElementById('cAlertOk').click(); generateAndOpenWeeklyReport(btn); };
+            TL_Alert((windows
+                ? '📊 이 PC에서 주간보고 화면을 엽니다.<br><br>브라우저가 물으면 <b>열기</b>를 누르세요. 프로그램 이름은 Python으로 나옵니다.<br><br>화면이 열리지 않으면 Time logger 폴더의 <b>weekly_local\\weekly_link.cmd</b>를 한 번 실행한 뒤 다시 누르세요.'
+                : '📊 주간보고 화면은 윈도우 PC에서만 열립니다.')
+                + '<br><br><a href="#" style="color:#8ab4f8" onclick="_tlOldReport(); return false">예전 방식 엑셀 받기</a>');
         }
 
         async function generateAndOpenWeeklyReport(btn) {

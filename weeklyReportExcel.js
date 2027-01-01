@@ -69,7 +69,7 @@
     }
     window.TL_reportFlags = reportFlags;
 
-    // 주간보고에서 뺄 고객사. 서버판은 report_config.js(window.TL_REPORT_EXCLUDE), 공개 사이트(GitHub Pages)는 이 브라우저의
+    // 주간보고에서 뺄 고객사. 서버판은 로그인한 뒤 /api/private-config 로 받는 window.TL_REPORT_EXCLUDE, 공개 사이트(GitHub Pages)는 이 브라우저의
     // localStorage 'TL_REPORT_EXCLUDE'(JSON 배열)에서 읽는다. 고객사 이름을 공개 저장소에 올리지 않기 위함 (11-04).
     function excludedClients() {
         let list = window.TL_REPORT_EXCLUDE;
