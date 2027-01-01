@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 
 # Load environment variables from .env file if it exists
 load_dotenv(override=True)
+load_dotenv(os.path.expanduser("~/.config/bsg-secrets/timelogger.env"), override=True)  # 키는 Drive 밖 로컬 우선 (2027-01-01 보안점검)
 import db as local_db
 
 # 주간보고에서 뺄 고객사 (쉼표로 구분). 고객사 실명을 코드에 쓰지 않고 .env 에 둔다 (11-04).
@@ -492,11 +493,8 @@ def generate_weekly_report():
             next_week_plans.sort(key=get_pstart_date)
 
             # 3. Template Selection
-            template_path = None
-            for f in os.listdir('.'):
-                if f.endswith('.xlsx') and not f.startswith('~$'):
-                    template_path = f
-                    break
+            # 빈 서식만 쓴다. 폴더에 있는 보고서 완성본을 서식으로 잡으면 예전 내용이 섞인다
+            template_path = 'report_template.xlsx' if os.path.exists('report_template.xlsx') else None
             
             if not template_path: 
                 return jsonify({'error': 'Template not found', 'files': os.listdir('.')}), 500

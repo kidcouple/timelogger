@@ -33,3 +33,7 @@ delete_*.py
 mac_mini
 업로드_예시.xlsx
 ~$*
+# 보고서 완성본(고객사 이름 포함)은 배포본에 넣지 않는다. 빈 서식만 넣는다
+**/*.xlsx
+!report_template.xlsx
+weekly_local
